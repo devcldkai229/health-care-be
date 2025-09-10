@@ -22,7 +22,7 @@ namespace FertilityCare.WebApi.Controllers
         }
 
         [HttpGet("accounts")]
-        public async Task<ActionResult<ApiResponse<AccountSideAdmin>>> GetAccountSideAdmins()
+        public async Task<ActionResult<ApiResponse<IEnumerable<AccountSideAdmin>>>> GetAccountSideAdmins()
         {
             try
             {
@@ -106,7 +106,6 @@ namespace FertilityCare.WebApi.Controllers
             return Ok(result.Data);
         }
 
-        [Authorize]
         [HttpPost("logout")]
         public async Task<IActionResult> Logout()
         {
@@ -122,7 +121,7 @@ namespace FertilityCare.WebApi.Controllers
             if (!success)
             {
                 return BadRequest("Logout failed");
-            }
+            }   
 
             return Ok(new { message = "Logged out successfully" });
         }

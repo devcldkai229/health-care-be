@@ -1,4 +1,4 @@
-using Fertilitycare.Share.Models;
+﻿using Fertilitycare.Share.Models;
 using FertilityCare.Infrastructure.Configurations;
 using FertilityCare.Infrastructure.Identity;
 using FertilityCare.Infrastructure.Repositories;
@@ -26,22 +26,10 @@ namespace FertilityCare.WebApi
             builder.Services.AddControllers();
             builder.Services.AddEndpointsApiExplorer();
 
-            builder.Services.AddSwaggerGen(opt =>
-            {
-                opt.SwaggerDoc("v1", new Microsoft.OpenApi.Models.OpenApiInfo
-                {
-                    Title = "FertilityCare�API",
-                    Version = "v1"
-                });
-
-                opt.OperationFilter<FileUploadOperationFilter>();
-
-            });
-
-            //builder.Services.Configure<SmtpSettings>(builder.Configuration.GetSection("SmtpSettings"));
-            //builder.Services.Configure<JwtConfiguration>(builder.Configuration.GetSection("JwtSettings"));
-            //builder.Services.Configure<GoogleAuthConfiguration>(builder.Configuration.GetSection("GoogleAuth"));
-            //builder.Services.Configure<MomoPaymentConfiguration>(builder.Configuration.GetSection("MomoPaymentSettings"));
+            builder.Services.Configure<SmtpSettings>(builder.Configuration.GetSection("SmtpSettings"));
+            builder.Services.Configure<JwtConfiguration>(builder.Configuration.GetSection("JwtSettings"));
+            builder.Services.Configure<GoogleAuthConfiguration>(builder.Configuration.GetSection("GoogleAuth"));
+            builder.Services.Configure<MomoPaymentConfiguration>(builder.Configuration.GetSection("MomoPaymentSettings"));
             builder.Services.Configure<CloudStorageSettings>(builder.Configuration.GetSection("CloudStorageSettings"));
 
             builder.Services.AddCors(options =>
@@ -55,12 +43,11 @@ namespace FertilityCare.WebApi
                 });
             });
 
-
             builder.Services.AddDbContext<FertilityCareDBContext>(options =>
                     options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection"))
                            .UseLazyLoadingProxies());
 
-            //var jwtConfig = builder.Configuration.GetSection(JwtConfiguration.SectionName).Get<JwtConfiguration>();
+            var jwtConfig = builder.Configuration.GetSection(JwtConfiguration.SectionName).Get<JwtConfiguration>();
 
             builder.Services.AddIdentity<ApplicationUser, IdentityRole<Guid>>(options =>
             {
@@ -76,37 +63,39 @@ namespace FertilityCare.WebApi
             }).AddEntityFrameworkStores<FertilityCareDBContext>()
             .AddDefaultTokenProviders();
 
-            //builder.Services.AddAuthentication(options =>
-            //{
-            //    options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
-            //    options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
-            //    options.DefaultScheme = JwtBearerDefaults.AuthenticationScheme;
-            //}).AddJwtBearer(options =>
-            //{
-            //    options.TokenValidationParameters = new Microsoft.IdentityModel.Tokens.TokenValidationParameters
-            //    {
-            //        ValidateAudience = true,
-            //        ValidateIssuer = true,
-            //        ValidateLifetime = true,
-            //        ValidateIssuerSigningKey = true,
-            //        IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtConfig.SecretKey)),
-            //        ValidAudience = jwtConfig.Audience,
-            //        ValidIssuer = jwtConfig.Issuer,
-            //        ClockSkew = TimeSpan.Zero,
-            //    };
+            builder.Services.AddAuthentication(options =>
+            {
+                //	Scheme được dùng để xác thực người dùng từ token
+                options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
+                //  Scheme được dùng khi yêu cầu cần xác thực mà người dùng chưa đăng nhập
+                options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
+                options.DefaultScheme = JwtBearerDefaults.AuthenticationScheme;
+            }).AddJwtBearer(options => //  Kích hoạt xác thực bằng JWT Bearer.
+            {
+                options.TokenValidationParameters = new Microsoft.IdentityModel.Tokens.TokenValidationParameters
+                {
+                    ValidateAudience = true,
+                    ValidateIssuer = true,
+                    ValidateLifetime = true,
+                    ValidateIssuerSigningKey = true,
+                    IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtConfig.SecretKey)),
+                    ValidAudience = jwtConfig.Audience,
+                    ValidIssuer = jwtConfig.Issuer,
+                    ClockSkew = TimeSpan.Zero,
+                };
 
-            //    options.Events = new Microsoft.AspNetCore.Authentication.JwtBearer.JwtBearerEvents
-            //    {
-            //        OnAuthenticationFailed = context =>
-            //        {
-            //            if (context.Exception.GetType() == typeof(SecurityTokenExpiredException))
-            //            {
-            //                context.Response.Headers.Add("Token-Expired", "true");
-            //            }
-            //            return Task.CompletedTask;
-            //        }
-            //    };
-            //});
+                options.Events = new Microsoft.AspNetCore.Authentication.JwtBearer.JwtBearerEvents
+                {
+                    OnAuthenticationFailed = context =>
+                    {
+                        if (context.Exception.GetType() == typeof(SecurityTokenExpiredException))
+                        {
+                            context.Response.Headers.Add("Token-Expired", "true");
+                        }
+                        return Task.CompletedTask;
+                    }
+                };
+            });
 
             builder.Services.AddScoped<IDoctorService, DoctorService>();
             builder.Services.AddScoped<IDoctorScheduleService, DoctorScheduleService>();
@@ -169,16 +158,10 @@ namespace FertilityCare.WebApi
                 await SeedRolesAsync(roleManager);
             }
 
-            if (app.Environment.IsDevelopment())
-            {
-                app.UseSwagger();
-                app.UseSwaggerUI();
-            }
-
             app.UseHttpsRedirection();
             app.UseCors("AllowClient");
             app.UseAuthentication();
-            //app.UseAuthorization();
+            app.UseAuthorization();
             app.MapControllers();
             await app.RunAsync();
         }

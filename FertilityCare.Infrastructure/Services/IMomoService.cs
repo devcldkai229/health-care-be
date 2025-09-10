@@ -33,7 +33,7 @@ namespace FertilityCare.Infrastructure.Services
         public async Task<string> CreatePaymentAsync(CreateMomoRequest src)
         {
             string originalOrderInfo = src.OrderInfo;
-            string encodedOrderInfo = Uri.EscapeDataString(originalOrderInfo);
+            string encodedOrderInfo = Uri.EscapeDataString(originalOrderInfo); // URL-safe encoding
 
             var req = new MomoPaymentRequest
             {
@@ -53,8 +53,11 @@ namespace FertilityCare.Infrastructure.Services
                       $"&partnerCode={req.PartnerCode}&redirectUrl={req.RedirectUrl}" +
                       $"&requestId={req.RequestId}&requestType={req.RequestType}";
 
-            using var hmac = new HMACSHA256(Encoding.UTF8.GetBytes(_cfg.SecretKey));
-            req.Signature = Convert.ToHexString(hmac.ComputeHash(Encoding.UTF8.GetBytes(raw))).ToLowerInvariant();
+            // hmac thuộc loại unmanaged, nên cần phải dispose (using) nó sau khi sử dụng để giải phóng tài nguyên
+            using var hmac = new HMACSHA256(Encoding.UTF8.GetBytes(_cfg.SecretKey)); // create HMACSHA256 instance with the secret key
+            // Convert.ToHexString - Chuyển mảng byte chữ ký thành chuỗi hex để gửi đi
+            // hmac.ComputeHash - Tạo chữ ký từ chuỗi raw đã chuẩn bị
+            req.Signature = Convert.ToHexString(hmac.ComputeHash(Encoding.UTF8.GetBytes(raw))).ToLowerInvariant(); // Momo yêu cầu chữ ký phải là chữ thường
 
             req.OrderInfo = encodedOrderInfo;
 
@@ -64,7 +67,7 @@ namespace FertilityCare.Infrastructure.Services
             var res = await _client.PostAsync(_cfg.ApiUrl, content);
             var resContent = await res.Content.ReadAsStringAsync();
 
-            res.EnsureSuccessStatusCode();
+            res.EnsureSuccessStatusCode(); // if status code is 400 or 500, this will throw an exception
 
             dynamic response = JsonConvert.DeserializeObject(resContent)!;
             if (response.payUrl != null)

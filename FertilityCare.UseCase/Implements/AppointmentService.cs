@@ -120,6 +120,7 @@ namespace FertilityCare.UseCase.Implements
             };
 
             step.TotalAmount += appointment.ExtraFee;
+            step.Order.TotalAmount += appointment.ExtraFee;
             await _stepRepository.SaveChangeAsync();
             await _appointmentRepository.SaveAsync(appointment);
 
